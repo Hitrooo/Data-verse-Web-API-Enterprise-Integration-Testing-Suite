@@ -1,0 +1,16 @@
+{
+  "accounts": [
+    {
+      "name": "Apex Telecom Logistics",
+      "accountnumber": "ACC-SEED-101",
+      "emailaddress1": "billing@apextelecom.com",
+      "revenue": 250000
+    },
+    {
+      "name": "Orion Enterprise Systems",
+      "accountnumber": "ACC-SEED-102",
+      "emailaddress1": "ap@orionsystems.com",
+      "revenue": 480000
+    }
+  ]
+}

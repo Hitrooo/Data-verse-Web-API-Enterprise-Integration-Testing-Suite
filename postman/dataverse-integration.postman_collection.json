@@ -1,0 +1,463 @@
+{
+  "info": {
+    "_postman_id": "d365-dataverse-integration-suite-v1",
+    "name": "Dataverse Web API & ERP Integration Testing Suite",
+    "description": "End-to-end automated API & integration test suite covering OAuth 2.0, Dataverse OData v4 CRUD, JSON Schema validation, Custom Actions, ERP Synchronization, Webhooks, and Negative Boundary Testing.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 - Health Check & OAuth 2.0 Authentication",
+      "item": [
+        {
+          "name": "Environment Health Check (Dataverse & ERP)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/health"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Service reports healthy status', () => {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.status).to.eql('healthy');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "OAuth 2.0 Token Request (Client Credentials)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"grant_type\": \"client_credentials\", \"client_id\": \"{{clientId}}\", \"client_secret\": \"{{clientSecret}}\"}"
+            },
+            "url": "{{baseUrl}}/oauth2/v2.0/token"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('OAuth 2.0 token issued (200 OK)', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Response contains Bearer access_token', () => {",
+                  "  pm.expect(json.token_type).to.eql('Bearer');",
+                  "  pm.expect(json.access_token).to.be.a('string').and.not.empty;",
+                  "});",
+                  "pm.environment.set('accessToken', json.access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Dataverse WhoAmI Validation",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/data/v9.2/WhoAmI"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('WhoAmI returns 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('OData-Version header is 4.0', () => pm.response.to.have.header('OData-Version', '4.0'));",
+                  "pm.test('Contains OrganizationId & UserId', () => {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json).to.have.property('OrganizationId');",
+                  "  pm.expect(json).to.have.property('UserId');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 - Dataverse Account CRUD & JSON Schema Validation",
+      "item": [
+        {
+          "name": "Create Account (POST /accounts)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"Verizon Enterprise QA Partner\", \"accountnumber\": \"ACC-QA-9001\", \"emailaddress1\": \"crm.qa@verizonpartner.com\", \"revenue\": 500000}"
+            },
+            "url": "{{baseUrl}}/api/data/v9.2/accounts"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Account created (201 Created)', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.test('Account JSON Schema is valid', () => {",
+                  "  const schema = {",
+                  "    type: 'object',",
+                  "    required: ['@odata.context', 'accountid', 'name', 'accountnumber', 'statecode'],",
+                  "    properties: {",
+                  "      accountid: { type: 'string' },",
+                  "      name: { type: 'string' },",
+                  "      revenue: { type: 'number' },",
+                  "      statecode: { type: 'integer' }",
+                  "    }",
+                  "  };",
+                  "  pm.response.to.have.jsonSchema(schema);",
+                  "});",
+                  "pm.environment.set('accountId', json.accountid);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update Account Revenue (PATCH /accounts)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"revenue\": 750000}"
+            },
+            "url": "{{baseUrl}}/api/data/v9.2/accounts({{accountId}})"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Account updated (200 OK)', () => pm.response.to.have.status(200));",
+                  "pm.test('Updated revenue persisted', () => {",
+                  "  pm.expect(pm.response.json().revenue).to.eql(750000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 - E2E CRM-to-ERP Order Sync & Billing Webhooks",
+      "item": [
+        {
+          "name": "Create Sales Order in Dataverse",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"5G Managed Router Bundle - Q4\", \"customerid_value\": \"{{accountId}}\", \"totalamount\": 42500}"
+            },
+            "url": "{{baseUrl}}/api/data/v9.2/salesorders"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Sales Order created (201 Created)', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.expect(json.statuscode).to.eql('New');",
+                  "pm.environment.set('salesOrderId', json.salesorderid);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Trigger Custom Action: new_SyncOrderToERP",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"salesorderid\": \"{{salesOrderId}}\"}"
+            },
+            "url": "{{baseUrl}}/api/data/v9.2/new_SyncOrderToERP"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Custom Action succeeded (200 OK)', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.expect(json.syncStatus).to.eql('Synced');",
+                  "pm.expect(json.erpOrderId).to.include('ERP-ORD-');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verify Order Arrived in External ERP System",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/erp/api/v1/orders"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('ERP orders endpoint returns 200 OK', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "const expectedId = pm.environment.get('salesOrderId');",
+                  "const match = json.orders.find(o => o.crmSalesOrderId === expectedId);",
+                  "pm.test('Synced CRM order exists in ERP with matching amount', () => {",
+                  "  pm.expect(match).to.not.be.undefined;",
+                  "  pm.expect(match.amount).to.eql(42500);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Trigger Inbound ERP Billing Webhook (Mark Invoiced)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"crmSalesOrderId\": \"{{salesOrderId}}\", \"billingStatus\": \"Invoiced\"}"
+            },
+            "url": "{{baseUrl}}/erp/api/v1/webhooks/billing-update"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Webhook processed (200 OK)', () => pm.response.to.have.status(200));",
+                  "pm.expect(pm.response.json().updatedCrmStatus).to.eql('Invoiced');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verify Dataverse Order Status Updated to Invoiced",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/data/v9.2/salesorders({{salesOrderId}})"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Order retrieved from Dataverse (200 OK)', () => pm.response.to.have.status(200));",
+                  "pm.test('Order status synchronized back to Invoiced', () => {",
+                  "  pm.expect(pm.response.json().statuscode).to.eql('Invoiced');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 - Negative & Boundary Error Handling",
+      "item": [
+        {
+          "name": "Unauthorized Access Without Bearer Token (401)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/data/v9.2/accounts"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Rejects unauthenticated request with 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Invalid Boundary: Negative Sales Order Amount (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"Invalid Negative Order\", \"customerid_value\": \"{{accountId}}\", \"totalamount\": -500}"
+            },
+            "url": "{{baseUrl}}/api/data/v9.2/salesorders"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Rejects negative amount with 400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.expect(pm.response.json().error.message).to.include('cannot be negative');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Non-Existent Entity GUID (404 Not Found)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/data/v9.2/accounts(00000000-0000-0000-0000-000000000000)"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Returns 404 Not Found for invalid GUID', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05 - Test Data Cleanup",
+      "item": [
+        {
+          "name": "Delete Test Account (DELETE /accounts)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/data/v9.2/accounts({{accountId}})"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Test account deleted cleanly (204 No Content)', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

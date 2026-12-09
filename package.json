@@ -1,0 +1,28 @@
+{
+  "name": "dataverse-api-integration-suite",
+  "version": "1.0.0",
+  "description": "Automated Microsoft Dataverse Web API (OData v4) & Enterprise ERP Integration Testing Suite using Postman, Newman, and JSON Schema Validation",
+  "scripts": {
+    "test": "node scripts/run-suite.js",
+    "test:newman": "newman run postman/dataverse-integration.postman_collection.json -e postman/environments/local.postman_environment.json -r cli,htmlextra,json --reporter-htmlextra-export reports/newman-report.html --reporter-json-export reports/newman-summary.json",
+    "health": "node scripts/health-check.js",
+    "seed": "node scripts/seed-test-data.js",
+    "mock:start": "node mock-services/dataverse-erp-server.js"
+  },
+  "keywords": [
+    "dataverse",
+    "odata-v4",
+    "dynamics-365",
+    "postman",
+    "newman",
+    "api-testing",
+    "integration-testing"
+  ],
+  "author": "Rohit N",
+  "license": "MIT",
+  "devDependencies": {
+    "dotenv": "^16.4.5",
+    "newman": "^6.2.1",
+    "newman-reporter-htmlextra": "^1.23.1"
+  }
+}

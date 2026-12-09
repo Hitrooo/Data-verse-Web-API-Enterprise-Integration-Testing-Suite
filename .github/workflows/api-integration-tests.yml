@@ -1,0 +1,37 @@
+name: Dataverse Web API & ERP Integration Suite
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  api-integration-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Run Full API & Integration Suite (Newman CLI)
+        run: npm test
+
+      - name: Upload Newman HTML & JSON Reports
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dataverse-newman-reports
+          path: reports/
+          retention-days: 14
